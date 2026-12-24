@@ -1,0 +1,37 @@
+// ElementalIslandRepair - commented configuration. Same settings and values as config.json, which is the only
+// file the plugin reads. Comments are allowed there too.
+// Run ElementalIslandRepair.Reload (RCON, or the in-game console as an admin) to apply changes.
+{
+  "General": {
+    // true: SetTimeOfDay changes the time without adding a day (crossing midnight still does).
+    "GuardDayNumber": true,
+
+    // true: players see the real time left on the island, based on the measured clock speed.
+    "CorrectCountdown": true,
+
+    // true: writes a log line with the in-game day and time whenever the island changes state.
+    "LogStateChanges": true
+  },
+  "Warnings": {
+    // true: send the chat messages below to everyone on the server.
+    "Enabled": true,
+
+    // Name shown as the sender.
+    "Sender": "Elemental Island",
+
+    // Real minutes before the island starts charging to send WarningMessage. Whole numbers, 1 or more.
+    "MinutesBeforeCharge": [ 15, 5, 1 ],
+
+    // {minutes} is replaced by the real minutes left. Set a message to "" to turn it off.
+    "OpenMessage": "The shield is down for about {minutes} minutes.",
+    "WarningMessage": "The island starts charging in {minutes} minute(s). Leave now!",
+    "ChargedMessage": "The island is charged. Stay out until the shield drops."
+  },
+  // Only used by the ElementalIslandRepair.Calibrate command, which works out the speed settings
+  // that give this cycle. Nothing here changes the clock.
+  "Calibration": {
+    // Real hours of daylight and of night you want. Above 0.
+    "DaylightHours": 4.0,
+    "NightHours": 2.0
+  }
+}

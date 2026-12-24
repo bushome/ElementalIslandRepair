@@ -1,0 +1,19 @@
+{
+  "General": {
+    "GuardDayNumber": true,
+    "CorrectCountdown": true,
+    "LogStateChanges": true
+  },
+  "Warnings": {
+    "Enabled": true,
+    "Sender": "Elemental Island",
+    "MinutesBeforeCharge": [ 15, 5, 1 ],
+    "OpenMessage": "The shield is down for about {minutes} minutes.",
+    "WarningMessage": "The island starts charging in {minutes} minute(s). Leave now!",
+    "ChargedMessage": "The island is charged. Stay out until the shield drops."
+  },
+  "Calibration": {
+    "DaylightHours": 4.0,
+    "NightHours": 2.0
+  }
+}
