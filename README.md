@@ -17,7 +17,7 @@ Server plugin for the Dragontopia map. It keeps Elemental Island's shutdowns on 
 clock is synced with `SetTimeOfDay`, sends players an accurate countdown, and warns them in chat before
 the island charges.
 
-Status: in development. Tested on a test server through a full open and charge cycle, with scheduled clock syncs.
+Status: version 1.4, first release. Tested on a test server through a full open and charge cycle, with scheduled clock syncs.
 
 | Folder | Game | Server API (submodule) |
 |---|---|---|
