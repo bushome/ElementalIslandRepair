@@ -14,8 +14,9 @@ An [AsaApi](https://github.com/bushome/AsaApi) plugin for ARK: Survival Ascended
 It never changes the island's state: the game still decides when the island opens and charges. On maps
 without the island only the day guard does anything.
 
-After a start the plugin needs about 20 seconds to measure the clock before it corrects the countdown.
-Until it has seen both day and night, it estimates one from the other.
+The measured speeds are kept in `clock_speed.json` in the plugin's folder, so the countdown is right as soon
+as the server is up. The first time, or after a change of map or speed settings, the plugin needs about 20
+seconds to measure the clock, and estimates day from night (or night from day) until it has seen both.
 
 ## Build
 

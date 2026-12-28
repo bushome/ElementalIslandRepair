@@ -233,6 +233,18 @@ namespace ElementalIslandRepair
 
 		void Reset() { have_start_ = false; }
 
+		// Starts from speeds measured earlier; new measurements then refine them.
+		void Restore(double day, double night)
+		{
+			day_ = day;
+			night_ = night;
+			last_rate_ = (std::max)(day, night);
+		}
+
+		// 0 until that half of the day has been measured (or restored).
+		[[nodiscard]] double Day() const { return day_; }
+		[[nodiscard]] double Night() const { return night_; }
+
 		void Observe(double now, double seconds, const Rates& layout)
 		{
 			const bool is_day = layout.IsDay(seconds);
@@ -282,6 +294,58 @@ namespace ElementalIslandRepair
 		bool start_is_day_ = false;
 		bool have_start_ = false;
 	};
+
+	// The measured speeds as kept between restarts. They only apply to the map and the speed settings
+	// they were measured with.
+	struct SavedSpeeds
+	{
+		std::string map;
+		std::array<float, 3> scales{}; // day cycle, day time and night time speed settings
+		double day = 0.0;              // in-game seconds per real second
+		double night = 0.0;
+
+		[[nodiscard]] bool Usable() const
+		{
+			return !map.empty() && day > 0.0 && day < 10000.0 && night > 0.0 && night < 10000.0;
+		}
+
+		[[nodiscard]] bool AppliesTo(const std::string& other_map, const std::array<float, 3>& other_scales) const
+		{
+			if (!Usable() || map != other_map)
+				return false;
+			for (size_t i = 0; i < scales.size(); ++i)
+				if (std::abs(scales[i] - other_scales[i]) > 1e-5f)
+					return false;
+			return true;
+		}
+
+		// Whether other is worth writing over this: another map, other settings, or over 0.5% off.
+		[[nodiscard]] bool DiffersFrom(const SavedSpeeds& other) const
+		{
+			return !AppliesTo(other.map, other.scales) || std::abs(day - other.day) > day * 0.005 ||
+				std::abs(night - other.night) > night * 0.005;
+		}
+	};
+
+	template <class Json>
+	Json ToJson(const SavedSpeeds& speeds)
+	{
+		return Json{{"Map", speeds.map}, {"SpeedScales", speeds.scales}, {"Day", speeds.day}, {"Night", speeds.night}};
+	}
+
+	// Throws if the file doesn't have the expected values.
+	template <class Json>
+	SavedSpeeds ParseSpeeds(const Json& root)
+	{
+		SavedSpeeds speeds;
+		speeds.map = root.at("Map").template get<std::string>();
+		speeds.scales = root.at("SpeedScales").template get<std::array<float, 3>>();
+		speeds.day = root.at("Day").template get<double>();
+		speeds.night = root.at("Night").template get<double>();
+		if (!speeds.Usable())
+			throw std::runtime_error("the values are out of range");
+		return speeds;
+	}
 
 	// ---------------------------------------------------------------------------------------------
 	// Calibration

@@ -15,6 +15,7 @@
 
 #include <array>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <optional>
@@ -94,6 +95,9 @@ namespace
 		RateMeter meter;
 		ClockProfile profile;
 		std::array<float, 3> scales{}; // day cycle, day time and night time speed settings
+		std::string map;
+		SavedSpeeds saved;             // what clock_speed.json holds
+		int seconds_to_save = 0;
 		Countdown countdown;
 		Announcer announcer;
 		int logged_state = -1;
@@ -338,6 +342,69 @@ namespace
 	}
 
 	// ------------------------------------------------------------------------------------------
+	// Measured speeds, kept between restarts so the countdown is right from the start
+	// ------------------------------------------------------------------------------------------
+
+	std::string PluginPath(const char* file)
+	{
+		return AsaApi::Tools::GetCurrentDir() + "/ArkApi/Plugins/" PROJECT_NAME "/" + file;
+	}
+
+	SavedSpeeds LoadSpeeds()
+	{
+		std::ifstream file(PluginPath("clock_speed.json"));
+		if (!file.is_open())
+			return {}; // nothing saved yet
+		try
+		{
+			return ParseSpeeds(nlohmann::json::parse(file));
+		}
+		catch (const std::exception& error)
+		{
+			Log::GetLog()->warn("clock_speed.json ignored, the clock will be measured again: {}", error.what());
+			return {};
+		}
+	}
+
+	// Checked once a minute; writes only when the speeds changed. A failure costs nothing but the
+	// head start after the next restart.
+	void SaveSpeeds(PluginState& plugin)
+	{
+		if (--plugin.seconds_to_save > 0)
+			return;
+		plugin.seconds_to_save = 60;
+		const SavedSpeeds current{plugin.map, plugin.scales, plugin.meter.Day(), plugin.meter.Night()};
+		if (!current.Usable() || !current.DiffersFrom(plugin.saved))
+			return;
+		plugin.saved = current; // even if writing fails, so a full disk isn't retried every minute
+		try
+		{
+			const std::filesystem::path path(PluginPath("clock_speed.json"));
+			const std::filesystem::path temporary(PluginPath("clock_speed.json.tmp"));
+			{
+				std::ofstream file(temporary, std::ios::trunc);
+				file.exceptions(std::ios::failbit | std::ios::badbit);
+				file << ToJson<nlohmann::json>(current).dump(2) << '\n';
+			}
+			std::filesystem::rename(temporary, path); // replaces the old file in one step
+		}
+		catch (const std::exception& error)
+		{
+			Log::GetLog()->warn("clock_speed.json could not be saved: {}", error.what());
+		}
+	}
+
+	std::string CurrentMap()
+	{
+		UWorld* world = AsaApi::GetApiUtils().GetWorld();
+		if (world == nullptr)
+			return {};
+		FString name;
+		world->GetMapName(&name);
+		return name.ToString();
+	}
+
+	// ------------------------------------------------------------------------------------------
 	// Once a second: measure the clock, announce, log
 	// ------------------------------------------------------------------------------------------
 
@@ -367,9 +434,16 @@ namespace
 			plugin->scales = scales;
 			plugin->meter = {};
 			plugin->profile.Clear();
+			plugin->map = CurrentMap();
+			if (plugin->saved.AppliesTo(plugin->map, scales))
+			{
+				plugin->meter.Restore(plugin->saved.day, plugin->saved.night);
+				Log::GetLog()->info("Clock speed restored from the last run");
+			}
 		}
 		plugin->meter.Observe(game.now, game.clock->CurrentTimeField(), DayLayout(game.clock));
 		plugin->profile.Observe(game.now, game.clock->CurrentTimeField());
+		SaveSpeeds(*plugin);
 		if (!plugin->net_hook_ready)
 		{
 			HoldDay(*plugin, game);
@@ -413,7 +487,7 @@ namespace
 
 	Settings LoadSettings()
 	{
-		const std::string path = AsaApi::Tools::GetCurrentDir() + "/ArkApi/Plugins/" PROJECT_NAME "/config.json";
+		const std::string path = PluginPath("config.json");
 		std::ifstream file(path);
 		if (!file.is_open())
 			throw std::runtime_error("cannot open " + path);
@@ -551,6 +625,7 @@ extern "C" __declspec(dllexport) void Plugin_Init()
 	{
 		Log::GetLog()->error("Config not loaded, using the built-in defaults: {}", error.what());
 	}
+	state->saved = LoadSpeeds();
 
 	state->game_mode_hook = TryHook("AShooterGameMode.SetTimeOfDay(FString&)",
 		&Hook_AShooterGameMode_SetTimeOfDay, &AShooterGameMode_SetTimeOfDay_original);

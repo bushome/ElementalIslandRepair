@@ -1,6 +1,6 @@
 {
   "name": "elementalislandrepair",
-  "version": "0.2",
+  "version": "1.5",
   "dependencies": [
     "fmt"
   ],

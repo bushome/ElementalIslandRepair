@@ -124,6 +124,45 @@ static void Messages()
 	CHECK(WithMinutes("{minutes} and {minutes}", 5) == "5 and 5");
 }
 
+// After a restart at night, only night has been measured. Without the saved speeds daylight is a guess.
+static void Restart()
+{
+	const Rates layout;
+	const double ratio = 0.789180 / 0.805470;
+	const std::array<float, 3> scales{0.371267f, 0.805470f, 0.789180f};
+	const double from = 121 * kDay + 77100, to = 123 * kDay - 960; // day 122, 21:25 until the escape warning
+	const Rates real{3.7875, 4.425};
+	const double truth = RealSeconds(from, to, real);
+
+	RateMeter fresh;
+	double clock = 77100;
+	for (int t = 0; t <= 60; ++t, clock += 4.425) fresh.Observe(t, clock, layout);
+	CHECK(RealSeconds(from, to, fresh.Get(layout, ratio)) < truth - 1800); // over half an hour short
+
+	const SavedSpeeds saved{"Dragontopia_WP", scales, 3.7875, 4.425};
+	const SavedSpeeds loaded = ParseSpeeds(nlohmann::json::parse(ToJson<nlohmann::json>(saved).dump()));
+	CHECK(loaded.AppliesTo("Dragontopia_WP", scales));
+	CHECK(!saved.DiffersFrom(loaded));
+	RateMeter restored;
+	restored.Restore(loaded.day, loaded.night);
+	CHECK(Near(RealSeconds(from, to, restored.Get(layout, ratio)), truth, 1.0));
+	clock = 77100;
+	for (int t = 0; t <= 60; ++t, clock += 4.425) restored.Observe(t, clock, layout);
+	CHECK(Near(RealSeconds(from, to, restored.Get(layout, ratio)), truth, 5.0));
+
+	CHECK(!loaded.AppliesTo("TheIsland_WP", scales));
+	CHECK(!loaded.AppliesTo("Dragontopia_WP", {0.371267f, 0.805470f, 0.8f}));
+	CHECK(!SavedSpeeds{}.AppliesTo("", {}));
+	CHECK(SavedSpeeds({"Dragontopia_WP", scales, 3.9, 4.425}).DiffersFrom(loaded));
+	CHECK(saved.DiffersFrom(SavedSpeeds{}));
+	for (const char* bad : {"{}", R"({"Map":"M","SpeedScales":[1,1,1],"Day":0,"Night":4})", R"({"Map":"M","SpeedScales":[1],"Day":4,"Night":4})", "[]"})
+	{
+		bool threw = false;
+		try { ParseSpeeds(nlohmann::json::parse(bad)); } catch (const std::exception&) { threw = true; }
+		CHECK(threw);
+	}
+}
+
 static void Calibration()
 {
 	// The clock measured on the test server: 3.76 game seconds a second by day, 4.86 by night.
@@ -163,7 +202,7 @@ static void Calibration()
 
 int main(int argc, char** argv)
 {
-	Times(); Days(); Speed(); Island(); Messages(); Calibration();
+	Times(); Days(); Speed(); Island(); Messages(); Restart(); Calibration();
 	bool threw = false;
 	try { ParseSettings(nlohmann::json::parse(R"({"Warnings":{"MinutesBeforeCharge":[0]}})")); } catch (const std::exception&) { threw = true; }
 	CHECK(threw);
