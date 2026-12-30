@@ -20,6 +20,11 @@ the island charges.
 Status: version 1.5. Version 1.4 was verified on a live Dragontopia server on 2026-12-24 (UTC) through a full open and charge
 cycle, with hourly clock syncs, including across midnight.
 
+**Last maintenance release before the server API's fmt/spdlog update.** Version 1.5 works on every API version and
+fork that uses the old spdlog 0.16 / fmt 4.1, and stays available under Releases. The updated API is planned to keep
+loading plugins built for the old one. Once the next version of this plugin is out, 1.5 is marked as deprecated and
+gets no more patches.
+
 | Folder | Game | Server API (submodule) |
 |---|---|---|
 | [`ASA`](ASA/README.md) | ARK: Survival Ascended | [AsaApi](https://github.com/bushome/AsaApi) at `ASA/extern/AsaApi` |
