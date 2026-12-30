@@ -18,7 +18,7 @@ clock is synced with `SetTimeOfDay`, sends players an accurate countdown, and wa
 the island charges.
 
 Status: version 1.6 adds the optional `FastShieldCheck` (off by default). It was tested on a Dragontopia test
-server on 2026-12-30 (UTC), including handing the check back to the game, but not yet through a charge. Version 1.4
+server on 2026-12-30 (UTC), including a charged island and handing the check back to the game. Version 1.4
 was verified on a live Dragontopia server on 2026-12-24 (UTC) through a full open and charge cycle, with hourly
 clock syncs, including across midnight.
 
