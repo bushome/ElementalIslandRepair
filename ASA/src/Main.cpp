@@ -5,7 +5,9 @@
 //   1. keeps SetTimeOfDay from moving the day number (except across midnight), so syncing the clock
 //      doesn't skip the island's schedule ahead;
 //   2. replaces the countdown sent to players with one based on how fast the clock really runs;
-//   3. announces when the island opens, when it is about to charge and when it has charged.
+//   3. announces when the island opens, when it is about to charge and when it has charged;
+//   4. optionally does the shield's once-a-second check in place of the game, without going through
+//      every wild creature in range (ShieldCheck.h).
 //
 // Everything runs on the game thread (hooks, the one-second timer and commands), so the state needs
 // no locking. The game's rules decide when the island charges; the plugin never changes its state.
@@ -24,6 +26,7 @@
 
 #include "ClockLogic.h"
 #include "PluginGuards.h"
+#include "ShieldCheck.h"
 
 #ifndef PROJECT_NAME
 #define PROJECT_NAME "ElementalIslandRepair"
@@ -36,6 +39,7 @@ namespace
 	const char* const kReloadCommand = "ElementalIslandRepair.Reload";
 	const char* const kStatusCommand = "ElementalIslandRepair.Status";
 	const char* const kCalibrateCommand = "ElementalIslandRepair.Calibrate";
+	const char* const kCompareCommand = "ElementalIslandRepair.CompareShield";
 
 	// ------------------------------------------------------------------------------------------
 	// The island's variables on the map's day cycle manager (a Blueprint class), by reflection
@@ -103,6 +107,8 @@ namespace
 		int logged_state = -1;
 		int command_depth = 0;
 		bool net_hook_ready = false;
+		ShieldCheck shield;            // hands the check back to the game when destroyed
+		bool shield_failed = false;    // it was handed back after an error; Reload tries again
 
 		// Destroyed first, in reverse order.
 		PluginGuards::HookGuard game_mode_hook;
@@ -417,6 +423,31 @@ namespace
 		AsaApi::GetApiUtils().SendChatMessageToAll(FString(AsaApi::Tools::Utf8Decode(settings.sender)), L"{}", text.c_str());
 	}
 
+	void UpdateShield(PluginState& plugin, const Game& game)
+	{
+		if (!plugin.settings.fast_shield)
+		{
+			plugin.shield.Release();
+			return;
+		}
+		if (plugin.shield_failed || !plugin.shield.Ready())
+			return;
+		const bool was_active = plugin.shield.Active();
+		const bool ok = PluginGuards::Guarded("Shield check", [&]
+		{
+			plugin.shield.Run(game.clock);
+			return true;
+		}, [] { return false; });
+		if (!ok)
+		{
+			plugin.shield_failed = true;
+			plugin.shield.Release();
+			Log::GetLog()->error("General.FastShieldCheck is off until the config is reloaded; the game does the shield check itself");
+		}
+		else if (!was_active)
+			Log::GetLog()->info("Shield check taken over from the game");
+	}
+
 	void OnTimer()
 	{
 		PluginState* plugin = g_state.get();
@@ -451,6 +482,7 @@ namespace
 		}
 		if (!plugin->layout.Found())
 			return;
+		UpdateShield(*plugin, game);
 
 		const int state = At<int>(game.clock, plugin->layout.state);
 		if (state != plugin->logged_state)
@@ -501,7 +533,10 @@ namespace
 		try
 		{
 			g_state->settings = LoadSettings();
+			g_state->shield_failed = false;
 			Log::GetLog()->info("Config loaded");
+			if (g_state->settings.fast_shield && !g_state->shield.Ready())
+				return "ElementalIslandRepair: config reloaded, but FastShieldCheck was turned on after the plugin loaded; reload the plugin itself to use it";
 			return "ElementalIslandRepair: config reloaded";
 		}
 		catch (const std::exception& error)
@@ -533,6 +568,7 @@ namespace
 		const IslandLayout& layout = g_state->layout;
 		if (!layout.Found())
 			return text + "; no Elemental Island on this map";
+		text += "; " + g_state->shield.Describe();
 		text += std::string("; island ") + StateName(At<int>(game.clock, layout.state));
 		if (!CycleRunning(*g_state, game))
 			return text + " (cycle not running)";
@@ -540,6 +576,19 @@ namespace
 			RealSeconds(At<double>(game.clock, layout.last_game_time), At<double>(game.clock, layout.schedule_end_game), rates) / 60.0,
 			(At<double>(game.clock, layout.state_end) - game.now) / 60.0);
 		return text + line;
+	}
+
+	std::string CompareShield()
+	{
+		if (!g_state)
+			return "ElementalIslandRepair: not running";
+		const Game game = FindGame(*g_state);
+		if (!game || !g_state->layout.Found())
+			return "ElementalIslandRepair: no Elemental Island on this map, or the world isn't ready yet";
+		const std::string text = "ElementalIslandRepair: " + PluginGuards::Guarded("CompareShield",
+			[&] { return g_state->shield.Compare(game.clock); }, [] { return std::string("failed, see the log"); });
+		Log::GetLog()->info("{}", text);
+		return text;
 	}
 
 	std::string Calibrate()
@@ -626,6 +675,8 @@ extern "C" __declspec(dllexport) void Plugin_Init()
 		Log::GetLog()->error("Config not loaded, using the built-in defaults: {}", error.what());
 	}
 	state->saved = LoadSpeeds();
+	if (state->settings.fast_shield)
+		state->shield.RequireSymbols();
 
 	state->game_mode_hook = TryHook("AShooterGameMode.SetTimeOfDay(FString&)",
 		&Hook_AShooterGameMode_SetTimeOfDay, &AShooterGameMode_SetTimeOfDay_original);
@@ -647,6 +698,8 @@ extern "C" __declspec(dllexport) void Plugin_Init()
 	registrations.push_back(PluginGuards::RconCommand(kStatusCommand, &RconHandler<&Status>));
 	registrations.push_back(PluginGuards::ConsoleCommand(kCalibrateCommand, &ConsoleHandler<&Calibrate>));
 	registrations.push_back(PluginGuards::RconCommand(kCalibrateCommand, &RconHandler<&Calibrate>));
+	registrations.push_back(PluginGuards::ConsoleCommand(kCompareCommand, &ConsoleHandler<&CompareShield>));
+	registrations.push_back(PluginGuards::RconCommand(kCompareCommand, &RconHandler<&CompareShield>));
 	registrations.push_back(PluginGuards::TimerCallback("ElementalIslandRepair.Timer", &OnTimer));
 
 	g_state = std::move(state);

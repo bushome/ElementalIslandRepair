@@ -10,7 +10,13 @@
     "CorrectCountdown": true,
 
     // true: writes a log line with the in-game day and time whenever the island changes state.
-    "LogStateChanges": true
+    "LogStateChanges": true,
+
+    // true: the plugin does the shield's once-a-second check in place of the game. The game's version
+    // goes through every wild creature within the sphere although only players and tamed creatures can
+    // be charged; this one asks for those only. Same check, same moment, same effect. Turning it on
+    // needs the plugin itself reloaded, not only the config; turning it off doesn't.
+    "FastShieldCheck": false
   },
   "Warnings": {
     // true: send the chat messages below to everyone on the server.

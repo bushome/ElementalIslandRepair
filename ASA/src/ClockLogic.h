@@ -42,6 +42,7 @@ namespace ElementalIslandRepair
 		bool guard_day = true;
 		bool correct_countdown = true;
 		bool log_changes = true;
+		bool fast_shield = false;    // do the shield's once-a-second check in place of the game
 		bool warnings = true;
 		std::vector<int> warning_minutes{15, 5, 1};
 		std::string sender = "Elemental Island";
@@ -72,6 +73,7 @@ namespace ElementalIslandRepair
 		s.guard_day = general.value("GuardDayNumber", s.guard_day);
 		s.correct_countdown = general.value("CorrectCountdown", s.correct_countdown);
 		s.log_changes = general.value("LogStateChanges", s.log_changes);
+		s.fast_shield = general.value("FastShieldCheck", s.fast_shield);
 
 		const Json warnings = section("Warnings");
 		s.warnings = warnings.value("Enabled", s.warnings);

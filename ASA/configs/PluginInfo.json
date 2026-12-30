@@ -1,7 +1,7 @@
 {
   "FullName": "Elemental Island Repair",
   "Description": "Keeps Dragontopia's Elemental Island on schedule when the clock is synced, corrects its countdown and warns players before it charges",
-  "Version": 1.5,
+  "Version": 1.6,
   "MinApiVersion": 2.1,
   "Dependencies": []
 }

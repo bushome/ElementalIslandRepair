@@ -2,7 +2,8 @@
   "General": {
     "GuardDayNumber": true,
     "CorrectCountdown": true,
-    "LogStateChanges": true
+    "LogStateChanges": true,
+    "FastShieldCheck": false
   },
   "Warnings": {
     "Enabled": true,

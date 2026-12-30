@@ -209,13 +209,15 @@ int main(int argc, char** argv)
 	threw = false;
 	try { ParseSettings(nlohmann::json::parse(R"({"General":{"GuardDayNumber":"yes"}})")); } catch (const std::exception&) { threw = true; }
 	CHECK(threw);
+	CHECK(!ParseSettings(nlohmann::json::parse("{}")).fast_shield);
+	CHECK(ParseSettings(nlohmann::json::parse(R"({"General":{"FastShieldCheck":true}})")).fast_shield);
 	if (argc > 1)
 	{
 		std::ifstream file(argv[1]);
 		const Settings s = ParseSettings(nlohmann::json::parse(file, nullptr, true, true));
 		if (argc > 2 && std::string(argv[2]) == "--shipped")
 		{
-			CHECK(s.guard_day && s.correct_countdown && s.log_changes && s.warnings);
+			CHECK(s.guard_day && s.correct_countdown && s.log_changes && s.warnings && !s.fast_shield);
 			CHECK((s.warning_minutes == std::vector<int>{1, 5, 15}));
 			CHECK(s.daylight_hours == 4.0 && s.night_hours == 2.0);
 			CHECK(!s.message_open.empty() && !s.message_warning.empty() && !s.message_charged.empty());
